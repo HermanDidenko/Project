@@ -1,83 +1,58 @@
-using BookLibrary.Services;
+using BookLibrary.Models.DTOs.Auth;
+using BookLibrary.Services.Interfaces;
 using Microsoft.AspNetCore.Mvc;
-using BookLibrary.Models;
-using System.IdentityModel.Tokens.Jwt;
-using System.Security.Claims;
-using Microsoft.IdentityModel.Tokens;
-using System.Text;
 
 namespace BookLibrary.Controllers
 {
     [ApiController]
-    [Route("api/[controller]")]
+    [Route("api/auth")]
     public class AuthController : ControllerBase
     {
-        private readonly UserService _userService;
-        private readonly IConfiguration _config;
+        private readonly IUserService _userService;
+        private readonly IJwtService _jwtService;
 
-        public AuthController(UserService userService, IConfiguration config)
+        public AuthController(IUserService userService, IJwtService jwtService)
         {
             _userService = userService;
-            _config = config;
+            _jwtService = jwtService;
         }
 
         [HttpPost("register")]
-        public async Task<IActionResult> Register([FromBody] RegisterRequest req)
+        public async Task<IActionResult> Register(RegisterDto dto)
         {
-            try
+            var user = await _userService.RegisterAsync(dto);
+            if (user == null)
             {
-                var user = await _userService.RegisterAsync(req.UserName, req.Password);
-                return Ok(new { user.Id, user.UserName });
+                return Unauthorized(new { message = "This username is already taken." });
             }
-            catch (Exception ex)
+            var token = _jwtService.GenerateToken(user);
+
+            return Ok(new
             {
-                return BadRequest(ex.Message);
-            }
+                user.Id,
+                user.UserName,
+                user.Role,
+                token
+            });
         }
 
         [HttpPost("login")]
-        public async Task<IActionResult> Login([FromBody] LoginRequest req)
+        public async Task<IActionResult> Login(LoginDto dto)
         {
-            var user = await _userService.GetUserByUserNameAsync(req.UserName);
-            if (user == null || !_userService.CheckPassword(req.Password, user.PasswordHash))
-                return Unauthorized("Invalid credentials");
-
-            var token = GenerateJwtToken(user);
-            return Ok(new { token });
-        }
-
-        private string GenerateJwtToken(User user)
-        {
-            var claims = new[]
+            var user = await _userService.LoginAsync(dto);
+            if (user == null)
             {
-                new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
-                new Claim(ClaimTypes.Name, user.UserName),
-            };
+                return Unauthorized(new { message = "Invalid username or password" });
+            }
+            var token = _jwtService.GenerateToken(user);
 
-            var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_config["Jwt:Key"]!));
-            var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
-
-            var token = new JwtSecurityToken(
-                issuer: _config["Jwt:Issuer"],
-                audience: _config["Jwt:Audience"],
-                claims: claims,
-                expires: DateTime.Now.AddHours(1),
-                signingCredentials: creds
-            );
-
-            return new JwtSecurityTokenHandler().WriteToken(token);
+            return Ok(new
+            {
+                user.Id,
+                user.UserName,
+                user.Role,
+                token
+            });
         }
-    }
-
-    public class RegisterRequest
-    {
-        public string UserName { get; set; } = null!;
-        public string Password { get; set; } = null!;
-    }
-
-    public class LoginRequest
-    {
-        public string UserName { get; set; } = null!;
-        public string Password { get; set; } = null!;
     }
 }

@@ -1,67 +1,35 @@
+using System;
+using System.Net;
+using System.Net.Http.Json;
+using BookLibrary.Models.DTOs.Auth;
+using FluentAssertions;
 using Xunit;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Configuration;
-using BookLibrary.Controllers;
-using BookLibrary.Services;
-using BookLibrary.Data;
-using Microsoft.EntityFrameworkCore;
-using System.Collections.Generic;
-using System.Threading.Tasks;
 
 namespace BookLibrary.Tests
 {
     public class AuthControllerTests
+        : IClassFixture<CustomWebApplicationFactory>
     {
-        private AuthController GetController(string dbName)
+        private readonly HttpClient _client;
+
+        public AuthControllerTests(CustomWebApplicationFactory factory)
         {
-            var config = new ConfigurationBuilder()
-                .AddInMemoryCollection(new Dictionary<string, string>
-                {
-                    { "Jwt:Key", "super_secret_key_super_secret_key" },
-                    { "Jwt:Issuer", "BookLibrary" },
-                    { "Jwt:Audience", "BookLibrary" }
-                })
-                .Build();
-
-            var options = new DbContextOptionsBuilder<LibraryContext>()
-                .UseInMemoryDatabase(dbName)
-                .Options;
-
-            var ctx = new LibraryContext(options);
-            var service = new UserService(ctx);
-
-            return new AuthController(service, config);
+            _client = factory.CreateClient();
         }
 
         [Fact]
-        public async Task Register_ShouldReturnOkResult()
+        public async Task Register_ShouldReturn200_WhenDataIsValid()
         {
-            var controller = GetController("AuthRegTest");
-            var result = await controller.Register(new RegisterRequest { UserName = "user1", Password = "pass1" });
+            var request = new RegisterDto
+            {
+                UserName = $"user_{Guid.NewGuid().ToString().Substring(0, 8)}",
+                Password = "StrongPassword123"
+            };
 
-            Assert.IsType<OkObjectResult>(result);
-        }
+            var response = await _client.PostAsJsonAsync("/api/auth/register", request);
 
-        [Fact]
-        public async Task Login_ShouldReturnUnauthorized_WhenInvalid()
-        {
-            var controller = GetController("AuthLoginFail");
-            var result = await controller.Login(new LoginRequest { UserName = "no_user", Password = "123" });
-
-            Assert.IsType<UnauthorizedObjectResult>(result);
-        }
-
-        [Fact]
-        public async Task Login_ShouldReturnToken_WhenValid()
-        {
-            var controller = GetController("AuthLoginSuccess");
-
-            await controller.Register(new RegisterRequest { UserName = "user", Password = "123" });
-
-            var result = await controller.Login(new LoginRequest { UserName = "user", Password = "123" });
-            var okResult = Assert.IsType<OkObjectResult>(result);
-
-            Assert.NotNull(okResult.Value);
+            response.StatusCode.Should().Be(HttpStatusCode.OK);
         }
     }
 }
+

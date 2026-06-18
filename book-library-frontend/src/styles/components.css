@@ -1,0 +1,103 @@
+/* =========================
+   TYPOGRAPHY
+========================= */
+.page-title {
+  @apply text-center text-[42px] font-light text-[#f3d4c7]/90 mb-8;
+}
+
+/* =========================
+   FORMS & INPUTS
+========================= */
+.form-base {
+  @apply flex flex-wrap justify-center gap-3 mb-6;
+}
+
+.search-form {
+  @apply bg-[#f3d4c7]/15 p-4 rounded-2xl backdrop-blur-md max-w-2xl mx-auto mb-8 
+         flex flex-col md:flex-row md:items-stretch gap-3 w-full;
+}
+
+.input-base {
+  @apply px-3 py-2.5 rounded-lg border border-[#dcb3a0] text-sm bg-transparent outline-none min-w-[150px] 
+         transition-all duration-200 w-full md:w-auto
+         focus:border-[#f28e67] focus:shadow-[0_0_6px_rgba(242,142,103,0.5)];
+}
+
+/* =========================
+   BUTTONS
+========================= */
+.btn {
+  @apply px-4 py-2.5 rounded-lg text-sm font-semibold text-white bg-[#f28e67] 
+         transition-all duration-300 shadow-md w-full md:w-auto cursor-pointer
+         hover:bg-[#e07247] hover:-translate-y-0.5 hover:shadow-lg 
+         active:translate-y-0 active:shadow-sm;
+}
+
+.btn-edit {
+  @apply bg-[#0e7539] shadow-[0_2px_8px_rgba(14,117,57,0.15)]
+         hover:bg-[#0b612f] hover:shadow-[0_4px_12px_rgba(14,117,57,0.3)];
+}
+
+.btn-delete {
+  @apply bg-[#be1300]/60 shadow-[0_2px_8px_rgba(190,19,0,0.15)]
+         hover:bg-[#890e00]/60 hover:shadow-[0_4px_12px_rgba(190,19,0,0.3)];
+}
+
+/* =========================
+   MENU BUTTON
+========================= */
+.menu-btn {
+  @apply fixed top-4 left-4 w-12 h-12 text-[22px] rounded-xl text-[#4a3a30] z-[2100]
+         bg-gradient-to-br from-[#f3d4c7]/95 to-[#f3d4c7]/85
+         transition-all duration-300 shadow-md border-none cursor-pointer flex items-center justify-center
+         hover:-translate-y-0.5 hover:shadow-lg hover:from-[#f3d4c7] hover:to-[#f3d4c7]/90;
+}
+
+/* =========================
+   MISCELLANEOUS
+========================= */
+.pagination {
+  @apply flex justify-center mt-5 gap-3 text-[#f3d4c7]/95;
+}
+
+/* Zamiast kluczowych klatek animacji @keyframes fadeIn użyliśmy rozszerzenia Tailwind */
+.edit-book-container {
+  @apply max-w-2xl mx-auto animate-[fadeIn_0.25s_ease-in];
+}
+
+/* =========================
+   BOOK LIST & CARDS
+========================= */
+.book-list {
+  @apply grid gap-6 mt-5 px-2;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+}
+
+.book-card {
+  @apply relative rounded-2xl p-5 shadow-[0_8px_24px_rgba(0,0,0,0.2)] 
+         transition-all duration-300 ease-in-out
+         border border-[#f3d4c7]/30 flex flex-col min-h-[270px] h-full
+         hover:-translate-y-1.5 hover:scale-[1.01] hover:shadow-[0_16px_36px_rgba(0,0,0,0.3)]
+         hover:border-[#f28e67]/50;
+         
+  /* Gradient zostaje jako standardowy CSS ze względu na półprzezroczystość */
+  background: linear-gradient(135deg, rgba(243, 212, 199, 0.92), rgba(243, 212, 199, 0.85));
+}
+
+.favorite-heart {
+  @apply absolute top-4 right-4 text-2xl bg-transparent border-none cursor-pointer
+         transition-all duration-300 ease-in-out text-[#d4a393]
+         drop-shadow-[0_1px_2px_rgba(0,0,0,0.1)] 
+         hover:scale-125 hover:text-[#a0573a];
+}
+
+.favorite-heart.active {
+  @apply text-[#be1300]/60;
+  animation: pulse-heart 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@keyframes pulse-heart {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.4); }
+  100% { transform: scale(1.25); }
+}

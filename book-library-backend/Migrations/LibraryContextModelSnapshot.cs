@@ -17,7 +17,7 @@ namespace BookLibrary.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "8.0.13")
+                .HasAnnotation("ProductVersion", "9.0.0")
                 .HasAnnotation("Relational:MaxIdentifierLength", 64);
 
             MySqlModelBuilderExtensions.AutoIncrementColumns(modelBuilder);
@@ -32,6 +32,9 @@ namespace BookLibrary.Migrations
 
                     b.Property<string>("Author")
                         .IsRequired()
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<string>("DownloadUrl")
                         .HasColumnType("longtext");
 
                     b.Property<string>("Genre")
@@ -49,7 +52,10 @@ namespace BookLibrary.Migrations
 
                     b.Property<string>("Title")
                         .IsRequired()
-                        .HasColumnType("longtext");
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<int?>("UserId")
+                        .HasColumnType("int");
 
                     b.Property<int>("Year")
                         .HasColumnType("int");
@@ -57,6 +63,11 @@ namespace BookLibrary.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("PublisherId");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("Title", "Author")
+                        .IsUnique();
 
                     b.ToTable("Books");
                 });
@@ -90,6 +101,10 @@ namespace BookLibrary.Migrations
                         .IsRequired()
                         .HasColumnType("longtext");
 
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
                     b.Property<string>("UserName")
                         .IsRequired()
                         .HasColumnType("longtext");
@@ -99,6 +114,27 @@ namespace BookLibrary.Migrations
                     b.ToTable("Users");
                 });
 
+            modelBuilder.Entity("BookLibrary.Models.UserBook", b =>
+                {
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("BookId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("AddedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<bool>("IsFavorite")
+                        .HasColumnType("tinyint(1)");
+
+                    b.HasKey("UserId", "BookId");
+
+                    b.HasIndex("BookId");
+
+                    b.ToTable("UserBooks");
+                });
+
             modelBuilder.Entity("BookLibrary.Models.Book", b =>
                 {
                     b.HasOne("BookLibrary.Models.Publisher", "Publisher")
@@ -106,12 +142,47 @@ namespace BookLibrary.Migrations
                         .HasForeignKey("PublisherId")
                         .OnDelete(DeleteBehavior.SetNull);
 
+                    b.HasOne("BookLibrary.Models.User", null)
+                        .WithMany("Books")
+                        .HasForeignKey("UserId");
+
                     b.Navigation("Publisher");
+                });
+
+            modelBuilder.Entity("BookLibrary.Models.UserBook", b =>
+                {
+                    b.HasOne("BookLibrary.Models.Book", "Book")
+                        .WithMany("UserBooks")
+                        .HasForeignKey("BookId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("BookLibrary.Models.User", "User")
+                        .WithMany("UserBooks")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Book");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("BookLibrary.Models.Book", b =>
+                {
+                    b.Navigation("UserBooks");
                 });
 
             modelBuilder.Entity("BookLibrary.Models.Publisher", b =>
                 {
                     b.Navigation("Books");
+                });
+
+            modelBuilder.Entity("BookLibrary.Models.User", b =>
+                {
+                    b.Navigation("Books");
+
+                    b.Navigation("UserBooks");
                 });
 #pragma warning restore 612, 618
         }

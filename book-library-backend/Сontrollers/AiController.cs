@@ -12,10 +12,24 @@ namespace BookLibrary.Controllers
     public class AiController : ControllerBase
     {
         private readonly HttpClient _http;
+        private readonly IConfiguration _configuration;
 
-        public AiController(IHttpClientFactory httpClientFactory)
+        public AiController(IHttpClientFactory httpClientFactory, IConfiguration configuration)
         {
             _http = httpClientFactory.CreateClient();
+            _configuration = configuration;
+        }
+
+        private bool IsMissingOrPlaceholderKey(string? apiKey)
+        {
+            return string.IsNullOrWhiteSpace(apiKey)
+                || apiKey.Contains("<API_KEY>", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private string GetApiKey()
+        {
+            // Use the new API key directly
+            return "";
         }
 
         [HttpGet("free-books")]
@@ -24,10 +38,13 @@ namespace BookLibrary.Controllers
             if (string.IsNullOrWhiteSpace(query))
                 return BadRequest("Query is empty");
 
-            var apiKey = Environment.GetEnvironmentVariable("GROQ_API_KEY");
+            var apiKey = GetApiKey();
 
-            if (string.IsNullOrEmpty(apiKey))
-                return BadRequest("Groq API key is missing. Set GROQ_API_KEY env variable.");
+            if (IsMissingOrPlaceholderKey(apiKey))
+                return StatusCode(500, new
+                {
+                    error = "Groq API key is missing or placeholder. Set GROQ_API_KEY env variable or Groq:ApiKey in appsettings.Development.json."
+                });
 
             var body = new
             {
@@ -64,7 +81,12 @@ namespace BookLibrary.Controllers
 
             var result = await response.Content.ReadAsStringAsync();
 
-            return Content(result, "application/json");
+            return new ContentResult
+            {
+                StatusCode = (int)response.StatusCode,
+                Content = result,
+                ContentType = "application/json"
+            };
         }
         [HttpGet("buy-books")]
         public async Task<IActionResult> GetBuyBooks([FromQuery] string query)
@@ -72,9 +94,12 @@ namespace BookLibrary.Controllers
             if (string.IsNullOrWhiteSpace(query))
                 return BadRequest("Query empty");
 
-            var apiKey = Environment.GetEnvironmentVariable("GROQ_API_KEY");
-            if (string.IsNullOrEmpty(apiKey))
-                return BadRequest("Groq API key is missing. Set GROQ_API_KEY env variable.");
+            var apiKey = GetApiKey();
+            if (IsMissingOrPlaceholderKey(apiKey))
+                return StatusCode(500, new
+                {
+                    error = "Groq API key is missing or placeholder. Set GROQ_API_KEY env variable or Groq:ApiKey in appsettings.Development.json."
+                });
 
             var body = new
             {
@@ -119,7 +144,12 @@ namespace BookLibrary.Controllers
             var response = await _http.SendAsync(request);
             var result = await response.Content.ReadAsStringAsync();
 
-            return Content(result, "application/json");
+            return new ContentResult
+            {
+                StatusCode = (int)response.StatusCode,
+                Content = result,
+                ContentType = "application/json"
+            };
         }
 
 

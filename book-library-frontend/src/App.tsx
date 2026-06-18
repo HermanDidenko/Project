@@ -1,275 +1,233 @@
-﻿import React, { useCallback, useEffect, useState } from "react";
+import React, { useContext, useCallback, useEffect, useState } from "react";
+import { AppContext } from "./state/AppContext";
+import { useToast } from "./state/ToastContext";
+import { bookApi } from "./api/bookApi";
+import { publisherApi } from "./api/publisherApi";
+import { getRoleFromToken } from "./utils/jwtHelper";
 import axios from "axios";
+import { setAuthToken } from "./api/axios";
+
 import AddBook from "./components/AddBook";
 import BookList from "./components/BookList";
 import EditBook from "./components/EditBook";
-import "./styles/App.css";
-import { fetchPublishers } from "./services/publisherService";
-import type { Book } from "./types";
 import Sidebar from "./components/Sidebar";
-import Login from "./Login";
-import Register from "./Register";
+import Login from "./components/Login";
+import Register from "./components/Register";
 import AiBookFinderModal from "./components/AiBookFinderModal";
+import AddPublisher from "./components/AddPublisher";
+import SearchBar from "./components/SearchBar";
+import ConfirmModal from "./components/ui/ConfirmModal";
+import UserManagement from "./components/UserManagement";
+import { Button } from "./components/ui/button";
 
-type PagedResult<T> = {
-  items: T[];
-  totalCount: number;
-  page: number;
-  pageSize: number;
-};
+const PAGE_SIZE = 8;
 
 export default function App() {
-  const [books, setBooks] = useState<Book[]>([]);
-  const [searchTerm, setSearchTerm] = useState<string>("");
-  const [sortOption, setSortOption] = useState<string>("");
-  const [editingBook, setEditingBook] = useState<Book | null>(null);
-  const [publishers, setPublishers] = useState<{ id: number; name: string }[]>([]);
-  const [publisherIdFilter, setPublisherIdFilter] = useState<number | "">("");
-  const [showAddForm, setShowAddForm] = useState(false);
-  const [favoriteOnly, setFavoriteOnly] = useState<boolean>(false);
-  const [isLoggedIn, setIsLoggedIn] = useState<boolean>(!!localStorage.getItem("jwt"));
-  const [showRegister, setShowRegister] = useState<boolean>(false);
-  const [page, setPage] = useState<number>(1);
-  const [isAiOpen, setIsAiOpen] = useState(false);
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [username, setUsername] = useState<string | null>(
-    localStorage.getItem("username")
-  );
+  const { state, dispatch } = useContext(AppContext);
+  const { showToast } = useToast();
 
-  const pageSize = 6;
+  const {
+    isLoggedIn, username, books, editingBook, searchTerm,
+    sortOption, publisherIdFilter, showAddForm, page,
+    isAiOpen, isSidebarOpen, favoriteOnly, myShelfOnly
+  } = state;
+
+  const [showRegister, setShowRegister] = useState(false);
+  const [showAddPublisher, setShowAddPublisher] = useState(false);
+  const [showAdminPanel, setShowAdminPanel] = useState(false);
+  const [publishers, setPublishers] = useState<{ id: number; name: string }[]>([]);
+  const [bookToDelete, setBookToDelete] = useState<number | null>(null);
+  const [totalCount, setTotalCount] = useState(0);
+  const userRole = getRoleFromToken();
+  const isAdmin = userRole.toLowerCase() === "admin";
+  const canEditOrDelete = userRole.toLowerCase() === "editor" || isAdmin;
 
   const handleLogout = () => {
-    localStorage.removeItem("jwt");
-    localStorage.removeItem("username");
-    setIsLoggedIn(false);
-    setUsername(null);
+    localStorage.clear();
+    setAuthToken(null);
+    setTotalCount(0);
+    setShowAdminPanel(false);
+    setShowAddPublisher(false);
+    setShowRegister(false);
+    setBookToDelete(null);
+    dispatch({ type: "LOGOUT" });
   };
-
-  const handleToggleFavorites = () => {
-    setFavoriteOnly((prev) => !prev);
-    setPage(1);
-    fetchBooks();
-  };
-
   const handleClearFilters = () => {
-    setSearchTerm("");
-    setSortOption("");
-    setPublisherIdFilter("");
-    setFavoriteOnly(false);
-    setPage(1);
+    dispatch({ type: "SET_SEARCH", payload: "" });
+    dispatch({ type: "SET_SORT", payload: "" });
+    dispatch({ type: "SET_PUBLISHER_FILTER", payload: "" });
+    dispatch({ type: "SET_PAGE", payload: 1 });
     fetchBooks();
   };
-
-  useEffect(() => {
-    axios
-      .get("http://localhost:5049/api/publishers")
-      .then((res) => setPublishers(res.data))
-      .catch((err) => console.error("Error loading publishers:", err));
-  }, []);
-
   const fetchBooks = useCallback(async () => {
+    if (!isLoggedIn) return;
     try {
-      const params: Record<string, any> = {
+      const { data } = await bookApi.getBooks({
         search: searchTerm || undefined,
         sort: sortOption || undefined,
         page,
-        pageSize,
-        favoriteOnly: favoriteOnly || undefined,
+        pageSize: PAGE_SIZE,
         publisherId: publisherIdFilter || undefined,
-      };
-      const { data } = await axios.get<PagedResult<Book>>("http://localhost:5049/api/books", { params });
-      setBooks(data.items);
-    } catch (err) {
-      console.error("Error fetching books:", err);
+        favoriteOnly: favoriteOnly || undefined,
+        myShelfOnly: myShelfOnly || undefined,
+      });
+      dispatch({ type: "SET_BOOKS", payload: data.items });
+      setTotalCount(data.totalCount ?? 0);
+    } catch {
+      showToast("Failed to load books", "error");
     }
-  }, [searchTerm, sortOption, page, pageSize, favoriteOnly, publisherIdFilter]);
+  }, [isLoggedIn, searchTerm, sortOption, page, publisherIdFilter, favoriteOnly, myShelfOnly, dispatch, showToast]);
+
+  useEffect(() => { fetchBooks(); }, [fetchBooks]);
 
   useEffect(() => {
-    fetchBooks();
-  }, [fetchBooks]);
-
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    setPage(1);
-    fetchBooks();
-  };
-
-  const handleEdit = (book: Book) => {
-    setEditingBook(book);
-  };
-
-  const handleDelete = async (id: number) => {
-    if (!window.confirm("Delete this book?")) return;
-    try {
-      await axios.delete(`http://localhost:5049/api/books/${id}`);
-      fetchBooks();
-    } catch (err) {
-      console.error("Error deleting book:", err);
+    if (isLoggedIn) {
+      publisherApi.getAll()
+        .then((res) => setPublishers(res.data))
+        .catch(() => console.error("Failed to load publishers"));
     }
-  };
+  }, [isLoggedIn]);
 
-  // Login/register screens
   if (!isLoggedIn) {
     return showRegister ? (
-      <Register onRegisterSuccess={() => setShowRegister(false)} />
+      <Register onRegisterSuccess={() => setShowRegister(false)} onBackToLogin={() => setShowRegister(false)} />
     ) : (
-      <div className="login">
-        <Login onLogin={() => setIsLoggedIn(true)} />
-        <p className="register" style={{ textAlign: "center", marginTop: 10 }}>
-          Don't have an account?{" "}
-          <button
-            onClick={() => setShowRegister(true)}
-            style={{
-              background: "none",
-              color: "blue",
-              border: "none",
-              cursor: "pointer",
-              textDecoration: "underline",
-            }}
-          >
-            Register here
-          </button>
-        </p>
-      </div>
+      <Login
+        onShowRegister={() => setShowRegister(true)}
+        onLogin={() => {
+          const token = localStorage.getItem("jwt");
+          const role = getRoleFromToken(token);
+          const username = localStorage.getItem("username") || "";
+          dispatch({ type: "LOGIN", payload: { username, role } });
+        }}
+      />
     );
   }
-
   return (
-    <div style={{ display: "flex" }}>
-
-      {/* Burger button (hidden when sidebar open) */}
+    <div className="app-container">
       {!isSidebarOpen && (
-        <button className="menu-btn" onClick={() => setIsSidebarOpen(true)}>
-          ☰
-        </button>
+        <button className="menu-btn" onClick={() => dispatch({ type: "TOGGLE_SIDEBAR", payload: true })}>=</button>
       )}
 
-      {/* Sidebar */}
       <Sidebar
-        onAddBookClick={() => setShowAddForm(true)}
-        onToggleFavorites={handleToggleFavorites}
-        onClearFilters={handleClearFilters}
-        onLogout={handleLogout}
-        onOpenAiFinder={() => setIsAiOpen(true)}
-        username={username ?? ""}
         isOpen={isSidebarOpen}
-        onClose={() => setIsSidebarOpen(false)}
+        username={username ?? undefined}
+        isAdmin={isAdmin}
+        onClose={() => dispatch({ type: "TOGGLE_SIDEBAR", payload: false })}
+        onLogout={handleLogout}
+        favoriteOnly={favoriteOnly}
+        onToggleFavorites={() => dispatch({ type: "TOGGLE_FAVORITES", payload: !favoriteOnly })}
+        canAddBook={canEditOrDelete}
+        onOpenAiFinder={() => dispatch({ type: "TOGGLE_AI", payload: true })}
+        onAddBookClick={() => dispatch({ type: "TOGGLE_ADD_FORM", payload: true })}
+        onOpenAdminPanel={() => { setShowAdminPanel(true); dispatch({ type: "TOGGLE_SIDEBAR", payload: false }); }}
+        onAddPublisherClick={() => setShowAddPublisher(true)}
+        canAddPublisher={canEditOrDelete}
       />
 
-      {/* Backdrop */}
-      {isSidebarOpen && (
-        <div
-          className="sidebar-backdrop"
-          onClick={() => setIsSidebarOpen(false)}
-        />
-      )}
-
-      {/* Main content */}
-      <div style={{ marginLeft: 240, padding: 20, width: "100%" }}>
-
-        <h1>Book Library</h1>
-
-        <form className="search-form" onSubmit={handleSubmit} style={{ marginBottom: 20 }}>
-          <input
-            type="text"
-            placeholder="Search..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            style={{
-              padding: 6,
-              marginRight: 10,
-              backgroundColor: "#f3d4c7",
-              border: "2px solid",
-            }}
-          />
-
-          <select
-            value={sortOption}
-            onChange={(e) => setSortOption(e.target.value)}
-            style={{
-              padding: 6,
-              marginRight: 10,
-              backgroundColor: "#f3d4c7",
-              border: "2px solid",
-            }}
-          >
-            <option value="">Sort by...</option>
-            <option value="title">Title</option>
-            <option value="author">Author</option>
-            <option value="year">Year</option>
-            <option value="genre">Genre</option>
-            <option value="pages">Pages</option>
-          </select>
-
-          <select
-            value={publisherIdFilter}
-            onChange={(e) => {
-              const v = e.target.value;
-              setPage(1);
-              setPublisherIdFilter(v ? Number(v) : "");
-            }}
-            style={{
-              padding: 6,
-              marginRight: 10,
-              backgroundColor: "#f3d4c7",
-              border: "2px solid",
-            }}
-          >
-            <option value="">Select Publisher...</option>
-            {publishers.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-
-          <button type="submit" style={{ padding: "6px 12px" }}>
-            Search
-          </button>
-        </form>
-
-        {showAddForm && <AddBook onBookAdded={fetchBooks} onClose={() => setShowAddForm(false)} />}
-
-        <BookList books={books} onEdit={handleEdit} onDelete={handleDelete} />
-
-        {editingBook && (
-          <EditBook
-            book={editingBook}
-            onUpdate={async (updatedBook) => {
-              try {
-                await axios.put(`http://localhost:5049/api/books/${updatedBook.id}`, {
-                  ...updatedBook,
-                  year: Number(updatedBook.year),
-                  pages: Number(updatedBook.pages),
-                });
-                setEditingBook(null);
-                fetchBooks();
-              } catch (err) {
-                console.error("Error updating book:", err);
+      <main className="main-content">
+        <h1 className="page-title">{myShelfOnly ? "My Shelf 📚" : "Global Library 🌍"}</h1>
+        <div className="flex justify-center gap-3 mb-8">
+          <button
+            className={`px-6 py-2.5 rounded-full font-medium transition-all duration-300 backdrop-blur-md border ${!state.myShelfOnly
+                ? "bg-[#f28e67] text-white border-[#f28e67] shadow-[0_4px_12px_rgba(242,142,103,0.3)]"
+                : "bg-white/10 text-[#f3d4c7] border-white/20 hover:bg-white/20 hover:border-white/30"
+              }`}
+            onClick={() => {
+              if (state.myShelfOnly) {
+                dispatch({ type: "TOGGLE_MY_SHELF", payload: false });
+                dispatch({ type: "TOGGLE_FAVORITES", payload: false });
               }
             }}
-            onCancel={() => setEditingBook(null)}
+          >
+            🌍 Global Catalog
+          </button>
+
+          <button
+            className={`px-6 py-2.5 rounded-full font-medium transition-all duration-300 backdrop-blur-md border ${state.myShelfOnly
+                ? "bg-[#f28e67] text-white border-[#f28e67] shadow-[0_4px_12px_rgba(242,142,103,0.3)]"
+                : "bg-white/10 text-[#f3d4c7] border-white/20 hover:bg-white/20 hover:border-white/30"
+              }`}
+            onClick={() => {
+              if (!state.myShelfOnly) {
+                dispatch({ type: "TOGGLE_MY_SHELF", payload: true });
+                dispatch({ type: "TOGGLE_FAVORITES", payload: false });
+              }
+            }}
+          >
+            📚 My Shelf
+          </button>
+        </div>
+
+        <SearchBar publishers={publishers} onSearch={fetchBooks} onClearFilters={handleClearFilters} />
+
+        {showAddForm && (
+          <AddBook
+            onBookAdded={() => { fetchBooks(); showToast("Book added", "success"); dispatch({ type: "TOGGLE_ADD_FORM", payload: false }); }}
+            onClose={() => dispatch({ type: "TOGGLE_ADD_FORM", payload: false })}
           />
         )}
 
-        <AiBookFinderModal isOpen={isAiOpen} onClose={() => setIsAiOpen(false)} />
+        <BookList
+          books={books}
+          isMyShelf={favoriteOnly} // Passing view mode
+          onFavoriteToggled={() => fetchBooks()}
+          onEdit={canEditOrDelete ? (book) => dispatch({ type: "SET_EDITING_BOOK", payload: book }) : undefined}
+          onDelete={canEditOrDelete ? (id) => setBookToDelete(id) : undefined}
+        />
 
-        <div style={{ marginTop: 20 }}>
-          <button
-            onClick={() => setPage((p) => Math.max(p - 1, 1))}
-            disabled={page === 1}
-            style={{ marginRight: 10 }}
-          >
-            ← Previous
-          </button>
-          <button
-            onClick={() => setPage((p) => p + 1)}
-            disabled={books.length < pageSize}
-          >
-            Next →
-          </button>
+        <div className="pagination flex items-center justify-center gap-4 mt-6">
+          <Button variant="outline" onClick={() => dispatch({ type: "SET_PAGE", payload: page - 1 })} disabled={page <= 1}>← Prev</Button>
+          <span>Page {page} of {Math.max(1, Math.ceil(totalCount / PAGE_SIZE))}</span>
+          <Button variant="outline" onClick={() => dispatch({ type: "SET_PAGE", payload: page + 1 })} disabled={page >= Math.ceil(totalCount / PAGE_SIZE)}>Next →</Button>
         </div>
-      </div>
+      </main>
+
+      {editingBook && (
+        <EditBook
+          book={editingBook}
+          onUpdate={async (b) => { await bookApi.updateBook(b.id, b); dispatch({ type: "SET_EDITING_BOOK", payload: null }); fetchBooks(); showToast("Updated", "success"); }}
+          onCancel={() => dispatch({ type: "SET_EDITING_BOOK", payload: null })}
+        />
+      )}
+
+      {bookToDelete !== null && (
+        <ConfirmModal title="Delete" message="Are you sure?" onCancel={() => setBookToDelete(null)}
+          onConfirm={async () => { await bookApi.deleteBook(bookToDelete); setBookToDelete(null); fetchBooks(); showToast("Deleted", "success"); }}
+        />
+      )}
+
+      {showAdminPanel && (
+        <UserManagement onClose={() => setShowAdminPanel(false)} />
+      )}
+
+      {isAiOpen && (
+        <AiBookFinderModal isOpen={isAiOpen} onClose={() => dispatch({ type: "TOGGLE_AI", payload: false })} />
+      )}
+
+      {showAddPublisher && (
+        <AddPublisher
+          onAdd={async (name) => {
+            try {
+              await publisherApi.add(name);
+              showToast("Publisher added", "success");
+              setShowAddPublisher(false);
+              // Refresh publishers list
+              const res = await publisherApi.getAll();
+              setPublishers(res.data);
+            } catch (err: unknown) {
+              let message = "Failed to add publisher";
+              if (axios.isAxiosError(err)) {
+                message = err.response?.data?.detail || message;
+              } else if (err instanceof Error) {
+                message = err.message || message;
+              }
+              showToast(message, "error");
+            }
+          }}
+          onClose={() => setShowAddPublisher(false)}
+        />
+      )}
     </div>
   );
 }

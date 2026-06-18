@@ -1,0 +1,13 @@
+/* =========================
+   MAIN LAYOUT STRUCTURE
+========================= */
+
+.app-container {
+  @apply min-h-screen flex flex-col;
+}
+
+.main-content {
+  /* Domyślnie dla mobile (padding: 90px 15px 40px z Twojego media query), 
+     od md w górę klasyczny padding (80px 20px 40px) */
+  @apply flex-1 px-[15px] pt-[90px] pb-[40px] md:px-[20px] md:pt-[80px] md:pb-[40px];
+}

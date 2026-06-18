@@ -4,6 +4,11 @@
     <TargetFramework>net8.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>booklibrary-backend-secrets</UserSecretsId>
+    <NoWarn>$(NoWarn);CS0436;CS0579</NoWarn>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <EnablePackageValidation>false</EnablePackageValidation>
+    <GenerateTargetFrameworkAttribute>false</GenerateTargetFrameworkAttribute>
   </PropertyGroup>
 
 	<ItemGroup>
@@ -14,16 +19,37 @@
 			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
 			<PrivateAssets>all</PrivateAssets>
 		</PackageReference>
+		<PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="8.0.1" />
 		<PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="9.0.0">
 			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
 			<PrivateAssets>all</PrivateAssets>
 		</PackageReference>
 		<PackageReference Include="Pomelo.EntityFrameworkCore.MySql" Version="9.0.0" />
+		<PackageReference Include="Serilog.AspNetCore" Version="10.0.0" />
+		<PackageReference Include="Serilog.Sinks.Console" Version="6.1.1" />
+		<PackageReference Include="Serilog.Sinks.File" Version="7.0.0" />
 		<PackageReference Include="Swashbuckle.AspNetCore" Version="6.5.0" />
 
 	</ItemGroup>
 	<ItemGroup>
 		<Compile Remove="BookLibrary.Tests\**\*.cs" />
+		<Content Remove="BookLibrary.Tests\**" />
+		<None Remove="BookLibrary.Tests\**" />
+		<EmbeddedResource Remove="BookLibrary.Tests\**" />
+		
+		<Compile Remove="BookLibrary.Core\**\*.cs" />
+		<Content Remove="BookLibrary.Core\**" />
+		<None Remove="BookLibrary.Core\**" />
+		<EmbeddedResource Remove="BookLibrary.Core\**" />
+
+		<Compile Remove="BookLibrary.Infrastructure\**\*.cs" />
+		<Content Remove="BookLibrary.Infrastructure\**" />
+		<None Remove="BookLibrary.Infrastructure\**" />
+		<EmbeddedResource Remove="BookLibrary.Infrastructure\**" />
+	</ItemGroup>
+	<ItemGroup>
+	  <ProjectReference Include="BookLibrary.Core\BookLibrary.Core.csproj" />
+	  <ProjectReference Include="BookLibrary.Infrastructure\BookLibrary.Infrastructure.csproj" />
 	</ItemGroup>
 
 </Project>

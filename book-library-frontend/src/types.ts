@@ -11,6 +11,7 @@ export interface Book {
   year: number;
   pages: number;
   isFavorite: boolean;
+  isOnShelf?: boolean;
   publisherId?: number | null;
   publisherName?: string | null;
 }

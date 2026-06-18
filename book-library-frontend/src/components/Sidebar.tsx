@@ -1,112 +1,79 @@
 import React from "react";
-import "../styles/Sidebar.css";
 
 type Props = {
   onAddBookClick: () => void;
+  onAddPublisherClick?: () => void;
   onToggleFavorites?: () => void;
-  onClearFilters?: () => void;
   onLogout: () => void;
   onOpenAiFinder: () => void;
-  isOpen: boolean;
+  onOpenAdminPanel?: () => void;
   onClose: () => void;
+  isOpen: boolean;
   username?: string;
+  isAdmin?: boolean;
+  canAddBook?: boolean;
+  canAddPublisher?: boolean;
+  favoriteOnly?: boolean;
+  myShelfOnly?: boolean;
+  canEditOrDelete?: boolean;
 };
 
 export default function Sidebar({
   onAddBookClick,
+  onAddPublisherClick,
   onToggleFavorites,
-  onClearFilters,
   onLogout,
   onOpenAiFinder,
+  onOpenAdminPanel,
+  isAdmin,
+  canAddBook, 
+  canAddPublisher,
   isOpen,
   onClose,
   username,
+  favoriteOnly,
+  myShelfOnly
+
 }: Props) {
   return (
-    <aside className={`sidebar ${isOpen ? "open" : ""}`}>
-      {/* CLOSE BUTTON */}
-      <button className="sidebar__close" onClick={onClose}>
-        ✕
-      </button>
+    <>
+      {isOpen && <div className="fixed inset-0 bg-black/50 z-[1999] backdrop-blur-[2px] transition-all duration-300 ease-in-out" onClick={onClose} />}
 
-      {/* Username */}
-      {username && (
-        <div
-          style={{
-            marginBottom: "20px",
-            fontWeight: "10",
-            color: "#f3d4c786",
-            textAlign: "center",
-            fontSize: "28px",
-          }}
-        >
-          Welcome, {username} 👋
-        </div>
-      )}
-
-      {/* Add Book */}
-      <button
-        className="sidebar__btn"
-        onClick={() => {
-          onAddBookClick();
-          onClose();
-        }}
-      >
-        <b style={{ color: "#000" }}>➕ Add Book</b>
-      </button>
-
-      {/* Favorites */}
-      {onToggleFavorites && (
-        <button
-          className="sidebar__btn"
-          onClick={() => {
-            onToggleFavorites();
-            onClose();
-          }}
-        >
-          <b style={{ color: "#000" }}>❤️ Favorites</b>
+      <aside className={`fixed top-0 w-[240px] h-screen bg-gradient-to-br from-[#f3d4c7] to-[#e8c5b0] p-[20px] transition-[left] duration-[350ms] ease-in-out z-[2000] shadow-[4px_0_16px_rgba(0,0,0,0.15)] overflow-y-auto ${isOpen ? "left-0" : "-left-[260px]"}`}>
+        <button className="bg-transparent border-none text-[24px] cursor-pointer float-right text-[#5a4a40] transition-all duration-300 ease-in-out p-[4px] rounded-[6px] hover:bg-[#5a4a40]/10 hover:rotate-90" onClick={onClose}>
+          ✕
         </button>
-      )}
 
-      {/* Clear Filters */}
-      {onClearFilters && (
-        <button
-          className="sidebar__btn"
-          onClick={() => {
-            onClearFilters();
-            onClose();
-          }}
-        >
-          <b style={{ color: "#000" }}>✨ Clear Filters</b>
+        {username && (
+          <div className="my-[20px] text-[16px] font-semibold text-[#4a3a30] clear-both">
+            Welcome, {username} 👋
+          </div>
+        )}
+        {canAddBook && (
+          <button className="w-full mb-[12px] bg-gradient-to-br from-[#f28e67] to-[#e07247] p-[12px] font-semibold transition-all duration-300 ease-in-out hover:translate-x-[4px] hover:shadow-[0_4px_12px_rgba(0,0,0,0.15)]" onClick={() => { onAddBookClick(); onClose() }}>➕ Add Book</button>
+        )}
+        {canAddPublisher && (
+          <button className="w-full mb-[12px] bg-gradient-to-br from-[#f28e67] to-[#e07247] p-[12px] font-semibold transition-all duration-300 ease-in-out hover:translate-x-[4px] hover:shadow-[0_4px_12px_rgba(0,0,0,0.15)]" onClick={() => { onAddPublisherClick?.(); onClose(); }}>
+            ➕ Add Publisher
+          </button>
+        )}
+        {onToggleFavorites && (
+          <button className="w-full mb-[12px] bg-gradient-to-br from-[#f28e67] to-[#e07247] p-[12px] font-semibold transition-all duration-300 ease-in-out hover:translate-x-[4px] hover:shadow-[0_4px_12px_rgba(0,0,0,0.15)]" onClick={() => { onToggleFavorites(); onClose(); }}>
+            {favoriteOnly ? "❤️ Favorites" : "🤍 Favorites"}
+          </button>
+        )}
+        <button className="w-full mb-[12px] bg-gradient-to-br from-[#f28e67] to-[#e07247] p-[12px] font-semibold transition-all duration-300 ease-in-out hover:translate-x-[4px] hover:shadow-[0_4px_12px_rgba(0,0,0,0.15)]" onClick={onOpenAiFinder}>🤖 AI Book Finder</button>
+        {isAdmin && (
+          <button className="admin-nav-button w-full mb-[12px] bg-gradient-to-br from-[#f28e67] to-[#e07247] p-[12px] font-semibold transition-all duration-300 ease-in-out hover:translate-x-[4px] hover:shadow-[0_4px_12px_rgba(0,0,0,0.15)]" onClick={() => { onOpenAdminPanel?.(); onClose(); }}>
+            ⚙️ Admin Panel
+          </button>
+        )}
+
+        <button onClick={onLogout} className="logout-btn w-full mb-[12px] bg-gradient-to-br from-[#f28e67] to-[#e07247] p-[12px] font-semibold transition-all duration-300 ease-in-out hover:translate-x-[4px] hover:shadow-[0_4px_12px_rgba(0,0,0,0.15)]">
+          Logout
         </button>
-      )}
-
-      {/* AI Finder */}
-      <button
-        className="sidebar__btn"
-        onClick={() => {
-          onOpenAiFinder();
-          onClose();
-        }}
-      >
-        <b style={{ color: "#000" }}>🤖 AI Book Finder</b>
-      </button>
-
-      {/* Logout */}
-      <button
-        onClick={() => {
-          onLogout();
-          onClose();
-        }}
-        className="sidebar-btn logout-btn"
-        style={{
-          backgroundColor: "#c62828",
-          color: "white",
-          marginTop: "10px",
-        }}
-      >
-        Logout
-      </button>
-    </aside>
+      </aside>
+    </>
   );
 }
+

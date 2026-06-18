@@ -5,27 +5,53 @@ using System.Text;
 using BookLibrary.Data;
 using Microsoft.EntityFrameworkCore;
 using BookLibrary.Services;
+using Serilog;
+using BookLibrary.Models.Errors;
+using Microsoft.AspNetCore.Mvc;
+using BookLibrary.Services.Interfaces;
+using BookLibrary.Core.Interfaces;
+using BookLibrary.Repositories;
+using BookLibrary.Middleware;
 
 var builder = WebApplication.CreateBuilder(args);
-var groqKey = builder.Configuration["Groq:ApiKey"];
-Environment.SetEnvironmentVariable("GROQ_API_KEY", groqKey);
+// Configure Serilog
+builder.Host.UseSerilog((context, loggerConfiguration) => loggerConfiguration.ReadFrom.Configuration(context.Configuration));
 
 // Add services
-builder.Services.AddDbContext<LibraryContext>(options =>
-    options.UseMySql(builder.Configuration.GetConnectionString("DefaultConnection"),
-                     ServerVersion.AutoDetect(builder.Configuration.GetConnectionString("DefaultConnection"))));
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+var useInMemoryDatabase =
+    builder.Environment.IsEnvironment("Test")
+    || string.IsNullOrWhiteSpace(connectionString)
+    || connectionString.Contains("CHANGE_ME", StringComparison.OrdinalIgnoreCase);
+
+if (useInMemoryDatabase)
+{
+    builder.Services.AddDbContext<LibraryContext>(options =>
+        options.UseInMemoryDatabase("BookLibraryDb"));
+}
+else
+{
+    builder.Services.AddDbContext<LibraryContext>(options =>
+        options.UseMySql(
+            connectionString,
+            ServerVersion.AutoDetect(connectionString)));
+}
+
 builder.Services.AddCors(options =>
 {
+    var allowedOrigins = builder.Configuration.GetSection("AllowedOrigins").Get<string[]>() 
+        ?? new[] { "http://localhost:3000", "http://localhost:3001" };
+    
     options.AddDefaultPolicy(policy =>
     {
-        policy.AllowAnyOrigin()
+        policy.WithOrigins(allowedOrigins)
               .AllowAnyMethod()
               .AllowAnyHeader();
     });
 });
 // JWT config
-builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-    .AddJwtBearer(options =>
+builder.Services.AddAuthentication("Bearer")
+    .AddJwtBearer("Bearer", options =>
     {
         options.TokenValidationParameters = new TokenValidationParameters
         {
@@ -41,23 +67,29 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
     });
 
+
 builder.Services.AddScoped<IBookService, BookService>();
 builder.Services.AddScoped<IPublisherService, PublisherService>();
-builder.Services.AddControllers();
+builder.Services.AddScoped<IUserService, UserService>();
+builder.Services.AddScoped<IJwtService, JwtService>();
+
+// Repository registrations
+builder.Services.AddScoped<IBookRepository, BookRepository>();
+builder.Services.AddScoped<IUserRepository, UserRepository>();
+builder.Services.AddScoped<IPublisherRepository, PublisherRepository>();
+
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddAuthorization();
 builder.Services.AddSwaggerGen();
-builder.Services.AddScoped<UserService>();
-builder.Services.AddScoped<IPublisherService, PublisherService>();
 builder.Services.AddHttpClient();
-
+builder.Services.AddControllers();
 
 
 
 
 
 var app = builder.Build();
-
+app.UseMiddleware<ExceptionMiddleware>();
 app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
@@ -66,4 +98,4 @@ app.UseSwagger();
 app.UseSwaggerUI();
 
 app.Run();
-
+public partial class Program { }

@@ -1,0 +1,25 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  /* Globalne resety i zachowanie obramowania */
+  *, ::before, ::after {
+    @apply border-border box-border;
+  }
+
+  /* Płynne przewijanie strony */
+  html {
+    @apply scroll-smooth;
+  }
+
+  /* Główne ustawienia body przetłumaczone na Tailwind + customowe tło gradientowe */
+  body {
+    @apply m-0 min-h-screen text-[#e0e0e0] antialiased bg-fixed bg-cover;
+    background: linear-gradient(
+      135deg,
+      rgba(75, 31, 0, 0.95),
+      rgba(19, 14, 0, 0.98)
+    );
+  }
+}

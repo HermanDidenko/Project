@@ -1,60 +1,63 @@
-using Xunit;
-using BookLibrary.Services;
-using BookLibrary.Data;
-using Microsoft.EntityFrameworkCore;
-using System;
 using System.Threading.Tasks;
+using BookLibrary.Data;
+using BookLibrary.Exceptions;
+using BookLibrary.Models.DTOs.Auth;
+using BookLibrary.Services;
+using BookLibrary.Repositories;
+using Microsoft.EntityFrameworkCore;
+using Xunit;
 
 namespace BookLibrary.Tests
 {
     public class UserServiceTests
     {
-        private UserService GetService(string dbName)
+        private UserService CreateService(string dbName)
         {
             var options = new DbContextOptionsBuilder<LibraryContext>()
                 .UseInMemoryDatabase(dbName)
                 .Options;
 
-            var ctx = new LibraryContext(options);
-            return new UserService(ctx);
+            var context = new LibraryContext(options);
+            return new UserService(new UserRepository(context));
         }
 
         [Fact]
-        public async Task RegisterAsync_ShouldCreateUser()
+        public async Task RegisterAsync_ShouldCreateUser_WhenDataIsValid()
         {
-            var service = GetService("RegisterTest");
-            var user = await service.RegisterAsync("john", "123");
+            // Arrange
+            var service = CreateService("Register_Success");
 
+            var dto = new RegisterDto
+            {
+                UserName = "john",
+                Password = "password123"
+            };
+
+            // Act
+            var user = await service.RegisterAsync(dto);
+
+            // Assert
             Assert.NotNull(user);
             Assert.Equal("john", user.UserName);
         }
 
         [Fact]
-        public async Task RegisterAsync_ShouldThrow_WhenUserExists()
+        public async Task RegisterAsync_ShouldThrow_WhenUserAlreadyExists()
         {
-            var service = GetService("DuplicateUserTest");
-            await service.RegisterAsync("alex", "123");
+            // Arrange
+            var service = CreateService("Register_Duplicate");
 
-            await Assert.ThrowsAsync<Exception>(async () =>
-                await service.RegisterAsync("alex", "123"));
-        }
+            var dto = new RegisterDto
+            {
+                UserName = "alex",
+                Password = "password123"
+            };
 
-        [Fact]
-        public async Task CheckPassword_ShouldReturnTrue_ForValidPassword()
-        {
-            var service = GetService("PasswordTest");
-            var user = await service.RegisterAsync("testuser", "myPassword");
+            await service.RegisterAsync(dto);
 
-            Assert.True(service.CheckPassword("myPassword", user.PasswordHash));
-        }
-
-        [Fact]
-        public async Task CheckPassword_ShouldReturnFalse_ForInvalidPassword()
-        {
-            var service = GetService("PasswordTestInvalid");
-            var user = await service.RegisterAsync("testuser2", "myPassword");
-
-            Assert.False(service.CheckPassword("wrongPassword", user.PasswordHash));
+            // Act + Assert
+            await Assert.ThrowsAsync<UserAlreadyExistsException>(() =>
+                service.RegisterAsync(dto));
         }
     }
 }

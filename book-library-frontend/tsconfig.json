@@ -1,5 +1,7 @@
 {
   "compilerOptions": {
+    "baseUrl": "src",
+    "ignoreDeprecations": "6.0",
     "target": "ES2021",
     "lib": ["DOM", "DOM.Iterable", "ES2021"],
 
@@ -15,7 +17,8 @@
     "noFallthroughCasesInSwitch": true,
     "allowJs": true,
     "isolatedModules": false,
-    "noEmit": true
+    "noEmit": true,
+    "types": ["jest", "node", "@testing-library/jest-dom"]
   },
   "include": ["src"],
   "exclude": ["node_modules"]
