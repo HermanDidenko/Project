@@ -1,6 +1,6 @@
 {
   "ConnectionStrings": {
-    "DefaultConnection": "Server=localhost;Port=3306;Database=booklibrarydb;User=root;Password=Unicef1337;"
+    "DefaultConnection": "Server=localhost;Port=3306;Database=booklibrarydb;User=root;Password=CHANGE_ME;"
   },
   "Logging": {
     "LogLevel": {
